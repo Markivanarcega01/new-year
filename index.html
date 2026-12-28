@@ -627,7 +627,47 @@
       return Math.random() < 0.5 ? rand(W * 0.05, W * 0.24) : rand(W * 0.76, W * 0.95);
     }
 
-    function launchRocket(targetX, targetY) {
+    // Vibrant celebratory hues for the Celebrate button. Muddy greens and browns are left out.
+    var FESTIVE_HUES = [350, 338, 322, 305, 285, 265, 225, 205, 188, 48, 32, 12, 0];
+
+    function hsl(hue, sat, light) {
+      return "hsl(" + hue + ", " + sat + "%, " + light + "%)";
+    }
+
+    function hslaPrefix(hue, sat, light) {
+      return "hsla(" + hue + ", " + sat + "%, " + light + "%, ";
+    }
+
+    function goldStyle() {
+      return {
+        colors: PALETTES[Math.floor(Math.random() * PALETTES.length)],
+        trail: "rgba(245, 220, 150, ",
+        head: "#fff6d6",
+        core: "rgba(255, 248, 234, ",
+        glow: "rgba(245, 208, 97, "
+      };
+    }
+
+    function randomFestiveStyle() {
+      var hue = FESTIVE_HUES[Math.floor(Math.random() * FESTIVE_HUES.length)];
+      hue = (hue + rand(-7, 7) + 360) % 360;
+      var accent = (hue + (Math.random() < 0.5 ? 22 : -22) + 360) % 360;
+      return {
+        colors: [
+          hsl(hue, 96, 64),
+          hsl(hue, 92, 76),
+          hsl(accent, 94, 68),
+          hsl(hue, 85, 88),
+          "#ffffff"
+        ],
+        trail: hslaPrefix(hue, 95, 70),
+        head: hsl(hue, 90, 90),
+        core: hslaPrefix(hue, 100, 94),
+        glow: hslaPrefix(hue, 96, 62)
+      };
+    }
+
+    function launchRocket(targetX, targetY, colorful) {
       var x = targetX != null ? targetX + rand(-18, 18) : sideX();
       var ty = targetY != null ? targetY : rand(H * 0.05, W < 760 ? 0.11 * H : 0.46 * H);
       var tx = targetX != null ? targetX : x + rand(-40, 40);
@@ -640,12 +680,13 @@
         vy: -speed,
         targetY: ty,
         trail: [],
-        color: PALETTES[Math.floor(Math.random() * PALETTES.length)]
+        style: colorful ? randomFestiveStyle() : goldStyle()
       });
     }
 
-    function burst(x, y, palette, scale) {
+    function burst(x, y, style, scale) {
       scale = scale || 1;
+      var palette = style.colors;
       var count = Math.round(rand(70, 110) * scale * (W < 500 ? 0.8 : 1));
       if (particles.length > MAX_PARTICLES) count = Math.round(count * 0.5);
       var ring = Math.random() < 0.35;
@@ -666,7 +707,7 @@
         });
       }
       // Bright core flash
-      particles.push({ x: x, y: y, vx: 0, vy: 0, life: 1, decay: 0.06, color: "#fff8ea", size: 7 * scale, flash: true, px: x, py: y });
+      particles.push({ x: x, y: y, vx: 0, vy: 0, life: 1, decay: 0.06, color: "#fff8ea", size: 7 * scale, flash: true, px: x, py: y, core: style.core, glow: style.glow });
     }
 
     function drawStars(t) {
@@ -751,18 +792,18 @@
         for (var k = 0; k < r.trail.length; k++) {
           var tp = r.trail[k];
           var ta = (k / r.trail.length) * 0.55;
-          ctx.fillStyle = "rgba(245, 220, 150," + ta + ")";
+          ctx.fillStyle = (r.style.trail || "rgba(245, 220, 150, ") + ta + ")";
           ctx.beginPath();
           ctx.arc(tp.x, tp.y, 1.3, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.fillStyle = "#fff6d6";
+        ctx.fillStyle = r.style.head || "#fff6d6";
         ctx.beginPath();
         ctx.arc(r.x, r.y, 1.8, 0, Math.PI * 2);
         ctx.fill();
 
         if (r.vy >= -0.6 || r.y <= r.targetY) {
-          burst(r.x, r.y, r.color, 1);
+          burst(r.x, r.y, r.style, 1);
           rockets.splice(i, 1);
         }
       }
@@ -786,8 +827,8 @@
         ctx.globalAlpha = alpha;
         if (p.flash) {
           var fg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 6);
-          fg.addColorStop(0, "rgba(255, 248, 234," + alpha + ")");
-          fg.addColorStop(1, "rgba(245, 208, 97, 0)");
+          fg.addColorStop(0, (p.core || "rgba(255, 248, 234, ") + alpha + ")");
+          fg.addColorStop(1, (p.glow || "rgba(245, 208, 97, ") + "0)");
           ctx.fillStyle = fg;
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size * 6, 0, Math.PI * 2);
@@ -831,11 +872,12 @@
     function burstCelebration() {
       if (reduceMotion) return;
       var band = W < 760 ? 0.07 : 0.22;
-      launchRocket(W * 0.12, H * band);
-      setTimeout(function () { launchRocket(W * 0.88, H * (band - 0.04)); }, 220);
-      setTimeout(function () { launchRocket(W * 0.2, H * (band + 0.12)); }, 480);
-      setTimeout(function () { launchRocket(W * 0.8, H * (band + 0.1)); }, 760);
-      setTimeout(function () { launchRocket(W * 0.1, H * (band + 0.02)); }, 980);
+      // Each rocket in the Celebrate volley gets its own random festive color.
+      launchRocket(W * 0.12, H * band, true);
+      setTimeout(function () { launchRocket(W * 0.88, H * (band - 0.04), true); }, 220);
+      setTimeout(function () { launchRocket(W * 0.2, H * (band + 0.12), true); }, 480);
+      setTimeout(function () { launchRocket(W * 0.8, H * (band + 0.1), true); }, 760);
+      setTimeout(function () { launchRocket(W * 0.1, H * (band + 0.02), true); }, 980);
     }
 
     document.getElementById("celebrate").addEventListener("click", function (ev) {
